@@ -1,41 +1,91 @@
 # dsh-hermod-kvasir
 
-Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，把日志压缩为“症状 → 根因 → 对策”三元组，写入 B 级留痕。
+Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 后续晋升。
 
-## 第一阶段范围
+## 当前状态（Milestone 3）
 
-只做两件事：
+- 监听 `hermod/canvas-event`（Heimdall）
+- 监听 `hermod/executor-result`（Thor / Magni）
+- 只记录执行器**失败**；画布事件全部记录
+- B 级记录写入 JSONL，并在内存中保留有界 ring
+- 工具 `kvasir_recent_traces` 读取最近留痕
 
-1. **事件监听**：订阅画布状态变更、决策节点编辑、执行器失败结果；
-2. **B 级留痕**：将事件压缩为结构化三元组并持久化，供 Mimir 后续晋升。
-
-不在第一阶段开发复杂晋升算法、向量检索或自动改写知识。
-
-## 留痕结构（草案）
+## 记录结构
 
 ```json
 {
-  "symptom": "Magni interference check failed between J1 and enclosure rib",
-  "rootCause": "Connector keep-out was not part of the sourcing contract",
-  "countermeasure": "Add connector keep-out to sourcing requirements and rerun Magni",
-  "evidence": ["run_id", "tool", "error_code"],
+  "id": "kv_...",
+  "at": "2026-12-03T00:00:00.000Z",
+  "tier": "B",
   "source": "canvas | executor",
-  "tier": "B"
+  "symptom": "thor/thor_export_step failed: KICAD_MISSING.",
+  "rootCause": "kicad-cli not found.",
+  "countermeasure": "Install KiCad (kicad-cli) or use a non-KiCad fallback, then retry.",
+  "evidence": ["KICAD_MISSING: kicad-cli not found.", "kicad_cli: missing"],
+  "refs": { "executor": "thor", "tool": "thor_export_step", "library_version": "..." }
 }
 ```
 
-## 事件来源
+画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`）。
 
-- Heimdall：`CanvasHistoryEntry`（`decision-updated`、`proposed`、`accepted`、`rejected`、`reopened` 等）；
-- Thor/Magni：`{ passed: false, errors, evidence }` 的结构化失败结果；
-- 用户：自由文本覆盖选项时的澄清留痕。
+## 事件契约
+
+```ts
+// Heimdall
+interface HermodCanvasEvent {
+  at: string
+  action: 'advance' | 'decision-resolved' | 'accepted' | 'rejected'
+  summary: string
+  canvas: CanvasSnapshot
+}
+
+// Thor / Magni
+interface ExecutorResultEvent {
+  at: string
+  executor: string
+  tool: string
+  passed: boolean
+  library_version: string
+  errors: { code: string; message: string; refDes?: string }[]
+  evidence: { kind: string; detail: string }[]
+  details: Record<string, JsonValue>
+}
+```
+
+事件载荷是纯 JSON，Kvasir 不 import 其他仓库源码。
+
+## 配置
+
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| `tracePath` | `$DSH_HOME/kvasir-traces.jsonl`（无则 `.hermod/kvasir-traces.jsonl`） | JSONL 留痕文件 |
+| `maxRecords` | `500` | 内存 ring 上限 |
+| `recordPassingResults` | `false` | 是否也记录成功的执行器结果 |
+
+## 工具
+
+`kvasir_recent_traces({ limit? })` 返回最近的 B 级记录（默认 20 条），包含 `tracePath` 与结构化 `records`。
 
 ## 纪律
 
-- 不修改 Heimdall 的画布状态，只观察与记录。
-- 写入 B 级的知识不得被 Mimir 直接当作推荐依据；必须经过晋升门禁。
-- 事件载荷必须结构化，不解析自然语言日志。
+- 不修改 Heimdall 画布状态，只观察与记录。
+- B 级知识不得被 Mimir 直接当作推荐依据；必须经过晋升门禁。
+- 写文件失败只告警，不阻断工具流水线。
 
-## 当前状态
+## 开发
 
-未开始。等待 Heimdall 暴露画布事件与 `@hermod/contracts` 类型包后接入。
+```sh
+cd dsh-hermod-kvasir
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+测试覆盖：画布事件压缩、执行器失败压缩、未知错误码回退、事件监听、JSONL 落盘、最近记录上限。
+
+## 后续
+
+- 由 Mimir 消费 B 级记录并执行晋升；
+- 增加按 canvas/tool/错误码的检索接口；
+- 接入 DSH session 事件做跨会话持久化。
