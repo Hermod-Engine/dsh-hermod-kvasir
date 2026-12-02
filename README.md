@@ -1,8 +1,8 @@
 # dsh-hermod-kvasir
 
-Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 后续晋升。
+Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 的 B → P → A 晋升门禁消费。
 
-## 当前状态（Milestone 3）
+## 当前状态（Milestone 4）
 
 - 监听 `hermod/canvas-event`（Heimdall）
 - 监听 `hermod/executor-result`（Thor / Magni）
@@ -69,7 +69,7 @@ interface ExecutorResultEvent {
 ## 纪律
 
 - 不修改 Heimdall 画布状态，只观察与记录。
-- B 级知识不得被 Mimir 直接当作推荐依据；必须经过晋升门禁。
+- B 级知识不得被 Mimir 直接当作推荐依据；必须经过 Mimir 的 B → P → A 晋升门禁（`mimir_promotion_candidates` / `mimir_promote_candidates` / `mimir_review_promotion`），且 P 级同样不可推荐。
 - 写文件失败只告警，不阻断工具流水线。
 
 ## 开发
@@ -86,6 +86,6 @@ pnpm build
 
 ## 后续
 
-- 由 Mimir 消费 B 级记录并执行晋升；
-- 增加按 canvas/tool/错误码的检索接口；
+- Mimir 已接入只读检索（`mimir_search_traces`，支持 stage / field / code / executor / tool 结构化过滤）与 B → P → A 晋升门禁；Kvasir 只负责产出高质量 B 级三元组，分类、晋升与审核不在本仓库；
+- Kvasir 自身后续可增加按 canvasId 的本地检索接口；
 - 接入 DSH session 事件做跨会话持久化。
