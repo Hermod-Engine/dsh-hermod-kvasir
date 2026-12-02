@@ -26,7 +26,7 @@ Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败�
 }
 ```
 
-画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`）。
+画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`）。
 
 ## 事件契约
 

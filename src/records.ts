@@ -86,6 +86,20 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
 const COUNTERMEASURES: Record<string, string> = {
   KICAD_MISSING: 'Install KiCad (kicad-cli) or use a non-KiCad fallback, then retry.',
   KICAD_EXPORT_FAILED: 'Inspect the kicad-cli stderr, fix the board/project, and retry the export.',
+  ERC_ERROR: 'Fix the electrical rule violation in the schematic and rerun thor_run_erc.',
+  ERC_FAILED: 'Inspect the kicad-cli stderr, fix the schematic, and rerun thor_run_erc.',
+  DRC_ERROR: 'Fix the PCB rule violation (clearance, shorting, mask) and rerun thor_run_drc.',
+  DRC_FAILED: 'Inspect the kicad-cli stderr, fix the board, and rerun thor_run_drc.',
+  DRC_UNCONNECTED: 'Route or connect the unconnected items and rerun thor_run_drc.',
+  DRC_SCHEMATIC_PARITY: 'Synchronize the PCB with the schematic and rerun thor_run_drc.',
+  STRESS_LIMIT_EXCEEDED:
+    'Increase section thickness, change material, or reduce the load; rerun magni_fea_check (soft constraint).',
+  DEFLECTION_LIMIT_EXCEEDED:
+    'Stiffen the beam or relax the deflection limit, then rerun magni_fea_check.',
+  THERMAL_LIMIT_EXCEEDED:
+    'Improve the thermal path (layer stack, area, conductivity) or reduce heat load; rerun magni_thermal_check.',
+  FEA_INVALID_INPUT: 'Correct the beam, material, or load inputs and rerun magni_fea_check.',
+  THERMAL_INVALID_INPUT: 'Correct the layer stack, area, or heat inputs and rerun magni_thermal_check.',
   CADQUERY_MISSING:
     'Install CadQuery/FreeCAD for CAD-backed checks, or keep the deterministic AABB checker as the soft gate.',
   INPUT_NOT_FOUND: 'Correct the project or contract path and retry.',
