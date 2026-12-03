@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import type { CanvasEventPayload, ExecutorResultPayload } from './events.js'
+import type {
+  CanvasEventPayload,
+  CanvasEventRiskHotspot,
+  ExecutorResultPayload,
+} from './events.js'
 
 /** B-tier reflux record: the raw material Mimir later promotes. */
 export interface KvasirRecord {
@@ -28,6 +32,26 @@ function newRecord(
   }
 }
 
+const HOTSPOT_RANK: Record<string, number> = {
+  Critical: 3,
+  Warning: 2,
+  Info: 1,
+}
+
+function topHotspot(
+  hotspots: CanvasEventRiskHotspot[],
+): CanvasEventRiskHotspot | undefined {
+  return [...hotspots].sort(
+    (left, right) => (HOTSPOT_RANK[right.level] ?? 0) - (HOTSPOT_RANK[left.level] ?? 0),
+  )[0]
+}
+
+function hotspotCountermeasure(hotspot: CanvasEventRiskHotspot): string {
+  return hotspot.target.kind === 'decision-node'
+    ? `Resolve decision ${hotspot.target.nodeId} and re-run the stage gate.`
+    : `Revise contract field ${hotspot.target.path} and re-run the stage gate.`
+}
+
 /** Compress a canvas event into one triage record. */
 export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
   const { canvas } = event
@@ -45,12 +69,41 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
     symptom = `Gate blocked on canvas ${canvas.id}: ${unresolved.length} unresolved decision(s).`
     rootCause = `Missing contract fields: ${fields.join(', ')}.`
     countermeasure = `Answer ${unresolved.map((node) => node.id).join(', ')} with hermod_resolve_decision, then rerun hermod_advance_stage.`
+  } else if (event.action === 'advance') {
+    const hotspot = topHotspot(canvas.riskHotspots)
+    if (hotspot !== undefined) {
+      symptom = event.summary
+      rootCause = `${hotspot.level}: ${hotspot.reason}`
+      countermeasure = hotspotCountermeasure(hotspot)
+    }
   } else if (event.action === 'decision-resolved') {
-    symptom = `Decision ${resolved?.id ?? 'unknown'} answered on canvas ${canvas.id}.`
+    const chosen =
+      resolved?.resolution?.optionId ??
+      resolved?.resolution?.freeText ??
+      (resolved?.resolution?.fieldValue === undefined
+        ? undefined
+        : JSON.stringify(resolved.resolution.fieldValue))
+    symptom = `Decision ${resolved?.id ?? 'unknown'} answered on canvas ${canvas.id}: ${chosen ?? 'field value'}.`
     rootCause = resolved?.evidence ?? event.summary
     countermeasure = resolved
       ? `Re-run the stage gate to validate field ${resolved.field}.`
       : 'Re-run the stage gate.'
+  } else if (event.action === 'hotspot-marked') {
+    const latest = canvas.riskHotspots[canvas.riskHotspots.length - 1]
+    rootCause = latest === undefined ? event.summary : `${latest.level}: ${latest.reason}`
+    countermeasure =
+      latest === undefined
+        ? 'Review the canvas hotspots and re-run the stage gate.'
+        : hotspotCountermeasure(latest)
+  } else if (event.action === 'revised') {
+    rootCause = `A contract revision on canvas ${canvas.id} moved it to ${canvas.state} at revision ${canvas.revision}.`
+    countermeasure = 'Review the contract diff and re-run the affected stage gate.'
+  } else if (event.action === 'module-assigned') {
+    rootCause = `The sourcing graph changed on canvas ${canvas.id} at revision ${canvas.revision}.`
+    countermeasure = 'Re-run the sourcing and electrical gates for the affected modules.'
+  } else if (event.action === 'module-removed') {
+    rootCause = `A module was removed from canvas ${canvas.id} at revision ${canvas.revision}.`
+    countermeasure = 'Re-run the sourcing and electrical gates for the affected modules.'
   } else if (event.action === 'accepted') {
     symptom = `Canvas ${canvas.id} accepted.`
     rootCause = 'The contract passed the stage gate and review accepted the decisions.'
@@ -61,10 +114,19 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
     countermeasure = 'Reopen the canvas, revise the decision nodes, and re-run the gate.'
   }
 
+  const resolution = resolved?.resolution
+  const chosen =
+    resolution?.optionId ??
+    resolution?.freeText ??
+    (resolution?.fieldValue === undefined ? undefined : JSON.stringify(resolution.fieldValue))
+
   const evidence = [
     event.summary,
     `state=${canvas.state}`,
     `revision=${canvas.revision}`,
+    ...(resolved === undefined
+      ? []
+      : [`resolved:${resolved.field}${chosen === undefined ? '' : `=${chosen}`}`]),
     ...unresolved.slice(0, 5).map((node) => `unresolved:${node.field}`),
     ...canvas.riskHotspots.slice(0, 5).map((hotspot) => `${hotspot.level}: ${hotspot.reason}`),
   ]
@@ -79,6 +141,14 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
       action: event.action,
       stage: canvas.stage,
       state: canvas.state,
+      ...(resolved === undefined
+        ? {}
+        : {
+            nodeId: resolved.id,
+            field: resolved.field,
+            ...(resolution?.optionId === undefined ? {} : { optionId: resolution.optionId }),
+            ...(resolution?.freeText === undefined ? {} : { freeText: resolution.freeText }),
+          }),
     },
   })
 }

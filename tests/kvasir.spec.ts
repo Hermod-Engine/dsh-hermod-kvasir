@@ -17,6 +17,7 @@ import {
 
 function canvasEvent(
   overrides: Partial<CanvasEventPayload> = {},
+  canvasOverrides: Partial<CanvasEventPayload['canvas']> = {},
 ): CanvasEventPayload {
   return {
     at: '2026-12-03T00:00:00.000Z',
@@ -44,6 +45,7 @@ function canvasEvent(
         },
       ],
       history: [],
+      ...canvasOverrides,
     },
     ...overrides,
   }
@@ -120,6 +122,124 @@ describe('Kvasir compression', () => {
     expect(record.refs.canvasId).toBe('cv_1')
   })
 
+  it('preserves the chosen option of a resolved decision', () => {
+    const record = compressCanvasEvent(
+      canvasEvent(
+        {
+          action: 'decision-resolved',
+          summary: 'Decision dn_1 resolved with manual_supply.',
+        },
+        {
+          decisionNodes: [
+            {
+              id: 'dn_1',
+              field: 'powerBudget',
+              title: '补充选型阶段字段：powerBudget',
+              evidence: '字段 powerBudget 缺失或为空。',
+              resolution: {
+                optionId: 'manual_supply',
+                resolvedAt: '2026-12-03T00:01:00.000Z',
+              },
+            },
+          ],
+          history: [
+            {
+              at: '2026-12-03T00:01:00.000Z',
+              reason: 'decision-answered',
+              from: 'Draft',
+              to: 'Draft',
+            },
+          ],
+        },
+      ),
+    )
+
+    expect(record.refs.field).toBe('powerBudget')
+    expect(record.refs.nodeId).toBe('dn_1')
+    expect(record.refs.optionId).toBe('manual_supply')
+    expect(record.evidence).toContain('resolved:powerBudget=manual_supply')
+    expect(record.symptom).toContain('manual_supply')
+    expect(record.countermeasure).toContain('powerBudget')
+  })
+
+  it('uses the highest-severity hotspot when a gate fails without open decisions', () => {
+    const record = compressCanvasEvent(
+      canvasEvent(
+        { action: 'advance', summary: 'Gate electrical blocked.' },
+        {
+          decisionNodes: [
+            {
+              id: 'dn_1',
+              field: 'powerBudget',
+              title: '补充选型阶段字段：powerBudget',
+              evidence: 'resolved',
+              resolution: {
+                optionId: 'manual_supply',
+                resolvedAt: '2026-12-03T00:01:00.000Z',
+              },
+            },
+          ],
+          riskHotspots: [
+            {
+              id: 'rh_warning',
+              level: 'Warning',
+              reason: '网表与原理图存在差异。',
+              target: { kind: 'contract-field', path: 'schematicPath' },
+            },
+            {
+              id: 'rh_critical',
+              level: 'Critical',
+              reason: 'DRC 未通过：DRC_ERROR。',
+              target: { kind: 'contract-field', path: 'boardPath' },
+            },
+          ],
+        },
+      ),
+    )
+
+    expect(record.rootCause).toBe('Critical: DRC 未通过：DRC_ERROR。')
+    expect(record.countermeasure).toContain('boardPath')
+  })
+
+  it('turns a hotspot-marked event into a field-level trace', () => {
+    const record = compressCanvasEvent(
+      canvasEvent(
+        { action: 'hotspot-marked', summary: 'Marked Critical hotspot on cv_1.' },
+        {
+          riskHotspots: [
+            {
+              id: 'rh_1',
+              level: 'Critical',
+              reason: 'USB 供电余量不足。',
+              target: { kind: 'contract-field', path: 'powerBudget' },
+            },
+          ],
+        },
+      ),
+    )
+
+    expect(record.rootCause).toBe('Critical: USB 供电余量不足。')
+    expect(record.countermeasure).toContain('powerBudget')
+  })
+
+  it('distinguishes revised and module events from generic canvas state', () => {
+    const revised = compressCanvasEvent(
+      canvasEvent({ action: 'revised', summary: 'Revised 1 contract field(s) on cv_1.' }),
+    )
+    expect(revised.countermeasure).toContain('contract diff')
+    expect(revised.rootCause).toContain('revision 1')
+
+    const assigned = compressCanvasEvent(
+      canvasEvent({ action: 'module-assigned', summary: 'Placed USB-C into slot port.' }),
+    )
+    expect(assigned.countermeasure).toContain('sourcing and electrical gates')
+
+    const removed = compressCanvasEvent(
+      canvasEvent({ action: 'module-removed', summary: 'Removed module m1 from cv_1.' }),
+    )
+    expect(removed.countermeasure).toContain('sourcing and electrical gates')
+  })
+
   it('turns an executor failure into an actionable record', () => {
     const record = compressExecutorResult(executorEvent())
 
@@ -164,6 +284,54 @@ describe('Kvasir plugin integration', () => {
     expect(lines).toHaveLength(2)
     const first = JSON.parse(lines[0] as string) as { tier: string }
     expect(first.tier).toBe('B')
+  })
+
+  it('captures a clarification lifecycle through the plugin handler', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kvasir-'))
+    const tracePath = join(dir, 'trace.jsonl')
+    const { tools, emitCanvas } = setup(tracePath)
+    const resolvedNode = {
+      id: 'dn_1',
+      field: 'powerBudget',
+      title: '补充选型阶段字段：powerBudget',
+      evidence: '字段 powerBudget 缺失或为空。',
+      resolution: {
+        optionId: 'manual_supply',
+        resolvedAt: '2026-12-03T00:01:00.000Z',
+      },
+    }
+
+    emitCanvas(canvasEvent({ action: 'opened', summary: 'Opened canvas cv_1 at sourcing.' }))
+    emitCanvas(canvasEvent({ action: 'revised', summary: 'Revised 1 contract field(s) on cv_1.' }))
+    emitCanvas(
+      canvasEvent({ action: 'module-assigned', summary: 'Placed USB-C into slot port.' }),
+    )
+    emitCanvas(
+      canvasEvent(
+        { action: 'decision-resolved', summary: 'Decision dn_1 resolved with manual_supply.' },
+        { decisionNodes: [resolvedNode], revision: 3 },
+      ),
+    )
+    emitCanvas(
+      canvasEvent(
+        { action: 'advance', summary: 'Gate electrical passed on cv_1.' },
+        { decisionNodes: [resolvedNode], state: 'Proposed', revision: 4 },
+      ),
+    )
+
+    const tool = tools.find((entry) => entry.name === 'kvasir_recent_traces')
+    const exec = { signal: new AbortController().signal } as unknown as ToolRunContext
+    const result = (await tool!.execute({ limit: 10 }, exec)) as RecentTracesResult
+
+    expect(result.count).toBe(5)
+    expect(result.records.every((record) => record.tier === 'B')).toBe(true)
+    const answered = result.records.find((record) => record.refs.action === 'decision-resolved')
+    expect(answered?.refs.field).toBe('powerBudget')
+    expect(answered?.refs.optionId).toBe('manual_supply')
+    expect(answered?.evidence).toContain('resolved:powerBudget=manual_supply')
+
+    const lines = readFileSync(tracePath, 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(5)
   })
 
   it('honors the recent limit', async () => {

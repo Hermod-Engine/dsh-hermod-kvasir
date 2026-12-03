@@ -2,13 +2,14 @@
 
 Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 的 B → P → A 晋升门禁消费。
 
-## 当前状态（Milestone 4）
+## 当前状态（Milestone 9-P7 / 澄清留痕回归）
 
-- 监听 `hermod/canvas-event`（Heimdall）
+- 监听 `hermod/canvas-event`（Heimdall，全部动作）
 - 监听 `hermod/executor-result`（Thor / Magni）
 - 只记录执行器**失败**；画布事件全部记录
 - B 级记录写入 JSONL，并在内存中保留有界 ring
 - 工具 `kvasir_recent_traces` 读取最近留痕
+- 画布纠正与澄清留痕：`decision-resolved` 记录保留 `nodeId` / `field` / 已选 `optionId` 或自由文本，写入 `resolved:<field>=<choice>` 证据；`advance` 在无未决决策但存在风险热点时，用最高严重级别的热点生成根因；`revised` / `module-assigned` / `module-removed` / `hotspot-marked` 各有确定性对策
 
 ## 记录结构
 
@@ -26,7 +27,7 @@ Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败�
 }
 ```
 
-画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`）。
+画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；`decision-resolved` 额外写入 `nodeId`、`field` 与已选 `optionId`/`freeText`，供 Mimir 的 `deriveTarget` 生成 `CANVAS_DECISION_RESOLVED` 检索目标。执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`）。
 
 ## 事件契约
 
@@ -34,7 +35,16 @@ Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败�
 // Heimdall
 interface HermodCanvasEvent {
   at: string
-  action: 'advance' | 'decision-resolved' | 'accepted' | 'rejected'
+  action:
+    | 'advance'
+    | 'decision-resolved'
+    | 'accepted'
+    | 'rejected'
+    | 'opened'
+    | 'revised'
+    | 'module-assigned'
+    | 'module-removed'
+    | 'hotspot-marked'
   summary: string
   canvas: CanvasSnapshot
 }
