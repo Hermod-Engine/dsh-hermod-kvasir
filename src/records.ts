@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  CanvasEventDebugCase,
   CanvasEventPayload,
   CanvasEventRiskHotspot,
   ExecutorResultPayload,
@@ -50,6 +51,19 @@ function hotspotCountermeasure(hotspot: CanvasEventRiskHotspot): string {
   return hotspot.target.kind === 'decision-node'
     ? `Resolve decision ${hotspot.target.nodeId} and re-run the stage gate.`
     : `Revise contract field ${hotspot.target.path} and re-run the stage gate.`
+}
+
+function debugCaseOf(
+  event: CanvasEventPayload,
+  confirmed: boolean,
+): CanvasEventDebugCase | undefined {
+  const cases = event.canvas.debugCases ?? []
+  if (confirmed) {
+    return [...cases]
+      .reverse()
+      .find((entry) => entry.status === 'confirmed' && entry.resolution === 'passed')
+  }
+  return [...cases].reverse()[0]
 }
 
 /** Compress a canvas event into one triage record. */
@@ -104,6 +118,27 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
   } else if (event.action === 'module-removed') {
     rootCause = `A module was removed from canvas ${canvas.id} at revision ${canvas.revision}.`
     countermeasure = 'Re-run the sourcing and electrical gates for the affected modules.'
+  } else if (event.action === 'debug-reported') {
+    const debug = debugCaseOf(event, false)
+    symptom = debug === undefined ? event.summary : `Debug symptom: ${debug.symptom}`
+    rootCause =
+      debug === undefined
+        ? event.summary
+        : `Localized to ${debug.candidateCardIds.length} candidate card(s).`
+    countermeasure =
+      'Walk the card suggestions, record measurements, and confirm only with evidence.'
+  } else if (event.action === 'debug-confirmed') {
+    const debug = debugCaseOf(event, true)
+    symptom = debug === undefined ? event.summary : debug.symptom
+    const passed = debug?.suggestions.filter((entry) => entry.status === 'passed') ?? []
+    rootCause =
+      passed.length === 0
+        ? 'Engineer confirmed the debug case passed.'
+        : passed.map((entry) => entry.title).join('; ')
+    countermeasure =
+      debug === undefined || debug.evidence.length === 0
+        ? 'Record the fix and re-run the affected gate.'
+        : debug.evidence.join(' / ')
   } else if (event.action === 'accepted') {
     symptom = `Canvas ${canvas.id} accepted.`
     rootCause = 'The contract passed the stage gate and review accepted the decisions.'
@@ -127,6 +162,9 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
     ...(resolved === undefined
       ? []
       : [`resolved:${resolved.field}${chosen === undefined ? '' : `=${chosen}`}`]),
+    ...(debugCaseOf(event, event.action === 'debug-confirmed') === undefined
+      ? []
+      : [`debug:${debugCaseOf(event, event.action === 'debug-confirmed')!.id}`]),
     ...unresolved.slice(0, 5).map((node) => `unresolved:${node.field}`),
     ...canvas.riskHotspots.slice(0, 5).map((hotspot) => `${hotspot.level}: ${hotspot.reason}`),
   ]
@@ -148,6 +186,16 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
             field: resolved.field,
             ...(resolution?.optionId === undefined ? {} : { optionId: resolution.optionId }),
             ...(resolution?.freeText === undefined ? {} : { freeText: resolution.freeText }),
+          }),
+      ...(debugCaseOf(event, event.action === 'debug-confirmed') === undefined
+        ? {}
+        : {
+            caseId: debugCaseOf(event, event.action === 'debug-confirmed')!.id,
+            field: 'debug.confirmed',
+            candidateCardIds: debugCaseOf(event, event.action === 'debug-confirmed')!.candidateCardIds.join(','),
+            ...(event.action === 'debug-confirmed'
+              ? { action: 'debug-confirmed', stage: 'debug' }
+              : {}),
           }),
     },
   })

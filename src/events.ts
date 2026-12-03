@@ -28,6 +28,29 @@ export interface CanvasEventRiskHotspot {
     | { kind: 'contract-field'; path: string }
 }
 
+export interface CanvasEventDebugSuggestion {
+  id: string
+  cardId: string
+  title: string
+  detail: string
+  expected: string
+  status: string
+  evidence?: string
+  confirmedAt?: string
+}
+
+export interface CanvasEventDebugCase {
+  id: string
+  symptom: string
+  reportedAt: string
+  status: string
+  candidateCardIds: string[]
+  suggestions: CanvasEventDebugSuggestion[]
+  resolution?: 'passed' | 'failed'
+  resolvedAt?: string
+  evidence: string[]
+}
+
 export interface CanvasEventPayload {
   at: string
   action: string
@@ -39,6 +62,7 @@ export interface CanvasEventPayload {
     revision: number
     decisionNodes: CanvasEventDecisionNode[]
     riskHotspots: CanvasEventRiskHotspot[]
+    debugCases?: CanvasEventDebugCase[]
     history: { at: string; reason: string; from: string | null; to: string }[]
   }
 }

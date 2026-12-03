@@ -240,6 +240,55 @@ describe('Kvasir compression', () => {
     expect(removed.countermeasure).toContain('sourcing and electrical gates')
   })
 
+  it('records a confirmed debug case as a debug trace with evidence', () => {
+    const debugCase = {
+      id: 'dbg_1',
+      symptom: 'USB 供电不稳',
+      reportedAt: '2026-12-03T00:00:00.000Z',
+      status: 'confirmed',
+      candidateCardIds: ['dc_power', 'dc_mcu'],
+      suggestions: [
+        {
+          id: 'dsg_1',
+          cardId: 'dc_power',
+          title: '量测供电电压、纹波与地回路',
+          detail: '在负载变化下测量输入电压。',
+          expected: '电压与纹波在规格内。',
+          status: 'passed',
+          evidence: '示波器测得 5.02V',
+        },
+      ],
+      resolution: 'passed' as const,
+      resolvedAt: '2026-12-03T00:10:00.000Z',
+      evidence: ['示波器测得 5.02V'],
+    }
+    const record = compressCanvasEvent(
+      canvasEvent(
+        { action: 'debug-confirmed', summary: '调试通过：USB 供电不稳' },
+        { stage: 'debug', debugCases: [debugCase] },
+      ),
+    )
+
+    expect(record.symptom).toBe('USB 供电不稳')
+    expect(record.rootCause).toContain('量测供电电压')
+    expect(record.countermeasure).toContain('5.02V')
+    expect(record.refs).toMatchObject({
+      caseId: 'dbg_1',
+      field: 'debug.confirmed',
+      action: 'debug-confirmed',
+      stage: 'debug',
+    })
+    expect(record.evidence).toContain('debug:dbg_1')
+
+    const reported = compressCanvasEvent(
+      canvasEvent(
+        { action: 'debug-reported', summary: '调试会话：USB 供电不稳' },
+        { stage: 'debug', debugCases: [{ ...debugCase, status: 'open', suggestions: [], evidence: [] }] },
+      ),
+    )
+    expect(reported.countermeasure).toContain('record measurements')
+  })
+
   it('turns an executor failure into an actionable record', () => {
     const record = compressExecutorResult(executorEvent())
 
