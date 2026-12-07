@@ -1,6 +1,7 @@
 {
   "name": "dsh-hermod-kvasir",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "Hermod reflux plugin: listens to canvas and executor events and records B-tier symptom/root-cause/countermeasure traces.",
   "type": "module",
   "main": "./lib/index.js",
