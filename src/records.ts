@@ -186,6 +186,15 @@ export function compressCanvasEvent(event: CanvasEventPayload): KvasirRecord {
             field: resolved.field,
             ...(resolution?.optionId === undefined ? {} : { optionId: resolution.optionId }),
             ...(resolution?.freeText === undefined ? {} : { freeText: resolution.freeText }),
+            ...(event.action === 'decision-resolved' &&
+            resolved.recommendedOptionId !== undefined
+              ? {
+                  recommendedOptionId: resolved.recommendedOptionId,
+                  ...(resolved.recommendationTier === undefined
+                    ? {}
+                    : { recommendationTier: resolved.recommendationTier }),
+                }
+              : {}),
           }),
       ...(debugCaseOf(event, event.action === 'debug-confirmed') === undefined
         ? {}
@@ -218,6 +227,18 @@ const COUNTERMEASURES: Record<string, string> = {
     'Improve the thermal path (layer stack, area, conductivity) or reduce heat load; rerun magni_thermal_check.',
   FEA_INVALID_INPUT: 'Correct the beam, material, or load inputs and rerun magni_fea_check.',
   THERMAL_INVALID_INPUT: 'Correct the layer stack, area, or heat inputs and rerun magni_thermal_check.',
+  PIO_MISSING:
+    'Install PlatformIO Core (`python -m pip install platformio`) or set platformIoPath/PLATFORMIO_PATH, then retry brokkr_firmware_build.',
+  FIRMWARE_BUILD_FAILED:
+    'Fix the compiler error or platformio.ini (board/platform/env) and rerun brokkr_firmware_build.',
+  BUILD_TIMEOUT:
+    'Raise timeoutSeconds or simplify the build; PlatformIO was killed after the deadline.',
+  PROJECT_NOT_FOUND: 'Correct projectDir to a real PlatformIO project and retry.',
+  CONFIG_MISSING: 'Add platformio.ini with at least one [env:*] section and retry.',
+  ENVIRONMENT_NOT_FOUND:
+    'Use an environment declared in platformio.ini or add the missing [env:<name>] section.',
+  INVALID_BUILD_INPUT: 'Correct the Brokkr build arguments (projectDir/environment/timeoutSeconds) and retry.',
+  INVALID_PROBE_INPUT: 'Pass pioPath as a string or omit it, then retry the PlatformIO probe.',
   CADQUERY_MISSING:
     'Install CadQuery/FreeCAD for CAD-backed checks, or keep the deterministic AABB checker as the soft gate.',
   INPUT_NOT_FOUND: 'Correct the project or contract path and retry.',

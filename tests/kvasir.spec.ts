@@ -140,6 +140,8 @@ describe('Kvasir compression', () => {
                 optionId: 'manual_supply',
                 resolvedAt: '2026-12-03T00:01:00.000Z',
               },
+              recommendedOptionId: 'manual_supply',
+              recommendationTier: 'A',
             },
           ],
           history: [
@@ -157,6 +159,8 @@ describe('Kvasir compression', () => {
     expect(record.refs.field).toBe('powerBudget')
     expect(record.refs.nodeId).toBe('dn_1')
     expect(record.refs.optionId).toBe('manual_supply')
+    expect(record.refs.recommendedOptionId).toBe('manual_supply')
+    expect(record.refs.recommendationTier).toBe('A')
     expect(record.evidence).toContain('resolved:powerBudget=manual_supply')
     expect(record.symptom).toContain('manual_supply')
     expect(record.countermeasure).toContain('powerBudget')
@@ -296,6 +300,28 @@ describe('Kvasir compression', () => {
     expect(record?.symptom).toContain('KICAD_MISSING')
     expect(record?.countermeasure).toContain('Install KiCad')
     expect(compressExecutorResult(executorEvent({ passed: true }))).toBeUndefined()
+  })
+
+  it('maps PlatformIO build failures to an actionable record', () => {
+    const record = compressExecutorResult(
+      executorEvent({
+        executor: 'brokkr',
+        tool: 'brokkr_firmware_build',
+        library_version: 'hermod-brokkr-platformio@0.1.0',
+        errors: [{ code: 'FIRMWARE_BUILD_FAILED', message: "error: unknown board 'x'" }],
+      }),
+    )
+    expect(record?.symptom).toContain('brokkr/brokkr_firmware_build')
+    expect(record?.countermeasure).toContain('brokkr_firmware_build')
+
+    const missing = compressExecutorResult(
+      executorEvent({
+        executor: 'brokkr',
+        tool: 'brokkr_platformio_probe',
+        errors: [{ code: 'PIO_MISSING', message: 'pio not found' }],
+      }),
+    )
+    expect(missing?.countermeasure).toContain('PlatformIO')
   })
 
   it('falls back to a generic countermeasure for unknown codes', () => {

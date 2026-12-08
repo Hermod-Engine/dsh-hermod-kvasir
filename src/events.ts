@@ -11,6 +11,9 @@ export interface CanvasEventDecisionNode {
   field: string
   title: string
   evidence: string
+  /** Mimir recommendation attached at gate time; kept for adoption metrics. */
+  recommendedOptionId?: string
+  recommendationTier?: 'S' | 'A'
   resolution?: {
     optionId?: string
     freeText?: string

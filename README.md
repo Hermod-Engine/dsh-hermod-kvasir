@@ -27,7 +27,7 @@ Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败�
 }
 ```
 
-画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；`decision-resolved` 额外写入 `nodeId`、`field` 与已选 `optionId`/`freeText`，供 Mimir 的 `deriveTarget` 生成 `CANVAS_DECISION_RESOLVED` 检索目标。调试会话的 `debug-reported` / `debug-confirmed` 会写入 `caseId`、`field: debug.confirmed` 与 `candidateCardIds`；只有会话首次进入 `confirmed` 时才记录 `debug-confirmed`，供 Mimir 映射为 `CANVAS_DEBUG_CONFIRMED`。执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`）。
+画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；`decision-resolved` 额外写入 `nodeId`、`field` 与已选 `optionId`/`freeText`；当决策节点带 Mimir 推荐时，同时写入 `recommendedOptionId` 与 `recommendationTier`，供 Mimir 的 `mimir_recommendation_stats` 计算采纳/偏离率（其余留痕不受影响）。`decision-resolved` 由 Mimir 的 `deriveTarget` 映射为 `CANVAS_DECISION_RESOLVED` 检索目标。调试会话的 `debug-reported` / `debug-confirmed` 会写入 `caseId`、`field: debug.confirmed` 与 `candidateCardIds`；只有会话首次进入 `confirmed` 时才记录 `debug-confirmed`，供 Mimir 映射为 `CANVAS_DEBUG_CONFIRMED`。执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`、`PIO_MISSING`、`FIRMWARE_BUILD_FAILED`、`BUILD_TIMEOUT`）。
 
 ## 事件契约
 
