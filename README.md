@@ -8,6 +8,12 @@
 
 Hermod's debugging reflux and knowledge distillation plugin. It listens to canvas events and executor failure events, compresses them into B-tier "symptom → root cause → countermeasure" triples, and persists them for Mimir's B → P → A promotion gate to consume.
 
+## Architecture
+
+[![Kvasir reflux and B-tier trace flow](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.en.svg)](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.en.svg)
+
+*Canvas and executor events are compressed into B-tier traces; promotion and recommendations stay in Mimir.*
+
 ## Current status (Milestone 9-P7 / clarification trace regression)
 
 - Listens to `hermod/canvas-event` (Heimdall, all actions)

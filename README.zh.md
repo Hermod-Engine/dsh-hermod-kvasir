@@ -8,6 +8,12 @@
 
 Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 的 B → P → A 晋升门禁消费。
 
+## 架构
+
+[![Kvasir 回流与 B 级留痕流程](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)
+
+*画布与执行器事件压缩为 B 级留痕；晋升与推荐仍由 Mimir 负责。*
+
 ## 当前状态（Milestone 9-P7 / 澄清留痕回归）
 
 - 监听 `hermod/canvas-event`（Heimdall，全部动作）

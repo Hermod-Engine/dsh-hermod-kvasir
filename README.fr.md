@@ -8,6 +8,12 @@
 
 Plugin de reflux de débogage et de distillation de connaissances de Hermod. Il écoute les événements de canevas et les événements d'échec des exécuteurs, les compresse en triplets de niveau B « symptôme → cause racine → contre-mesure » et les persiste, pour que la porte de promotion B → P → A de Mimir les consomme.
 
+## Architecture
+
+[![Flux de reflux et de traces de niveau B Kvasir](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.fr.svg)](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.fr.svg)
+
+*Les événements canevas et exécuteurs sont compressés en traces de niveau B ; promotion et recommandations restent dans Mimir.*
+
 ## État actuel (Jalon 9-P7 / régression des traces de clarification)
 
 - Écoute `hermod/canvas-event` (Heimdall, toutes les actions)
