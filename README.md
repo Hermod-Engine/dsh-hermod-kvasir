@@ -1,17 +1,23 @@
+<p align="center"><img src="https://raw.githubusercontent.com/Hermod-Engine/.github/main/docs/portal/assets/hermod.jpeg" alt="Hermod logo" width="96" height="96"></p>
+
 # dsh-hermod-kvasir
 
-Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 的 B → P → A 晋升门禁消费。
+[English](README.md) · [中文](README.zh.md) · [Français](README.fr.md)
 
-## 当前状态（Milestone 9-P7 / 澄清留痕回归）
+> Pre-release: Hermod 0.1.0 is not yet published to npm; the beta installs from local tarballs.
 
-- 监听 `hermod/canvas-event`（Heimdall，全部动作）
-- 监听 `hermod/executor-result`（Thor / Magni）
-- 只记录执行器**失败**；画布事件全部记录
-- B 级记录写入 JSONL，并在内存中保留有界 ring
-- 工具 `kvasir_recent_traces` 读取最近留痕
-- 画布纠正与澄清留痕：`decision-resolved` 记录保留 `nodeId` / `field` / 已选 `optionId` 或自由文本，写入 `resolved:<field>=<choice>` 证据；`advance` 在无未决决策但存在风险热点时，用最高严重级别的热点生成根因；`revised` / `module-assigned` / `module-removed` / `hotspot-marked` 各有确定性对策
+Hermod's debugging reflux and knowledge distillation plugin. It listens to canvas events and executor failure events, compresses them into B-tier "symptom → root cause → countermeasure" triples, and persists them for Mimir's B → P → A promotion gate to consume.
 
-## 记录结构
+## Current status (Milestone 9-P7 / clarification trace regression)
+
+- Listens to `hermod/canvas-event` (Heimdall, all actions)
+- Listens to `hermod/executor-result` (Thor / Magni)
+- Records executor **failures** only; all canvas events are recorded
+- B-tier records are written to JSONL and kept in a bounded in-memory ring
+- Tool `kvasir_recent_traces` reads the most recent traces
+- Canvas corrections and clarification traces: `decision-resolved` records retain `nodeId` / `field` / the chosen `optionId` or free text, and write `resolved:<field>=<choice>` evidence; for `advance` with no pending decisions but existing risk hotspots, the highest-severity hotspot generates the root cause; `revised` / `module-assigned` / `module-removed` / `hotspot-marked` each have a deterministic countermeasure
+
+## Record structure
 
 ```json
 {
@@ -27,9 +33,9 @@ Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败�
 }
 ```
 
-画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；`decision-resolved` 额外写入 `nodeId`、`field` 与已选 `optionId`/`freeText`；当决策节点带 Mimir 推荐时，同时写入 `recommendedOptionId` 与 `recommendationTier`，供 Mimir 的 `mimir_recommendation_stats` 计算采纳/偏离率（其余留痕不受影响）。`decision-resolved` 由 Mimir 的 `deriveTarget` 映射为 `CANVAS_DECISION_RESOLVED` 检索目标。调试会话的 `debug-reported` / `debug-confirmed` 会写入 `caseId`、`field: debug.confirmed` 与 `candidateCardIds`；只有会话首次进入 `confirmed` 时才记录 `debug-confirmed`，供 Mimir 映射为 `CANVAS_DEBUG_CONFIRMED`。执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`、`PIO_MISSING`、`FIRMWARE_BUILD_FAILED`、`BUILD_TIMEOUT`）。
+Canvas events carry `canvasId`, `action`, `stage`, and `state`, and extract evidence from decision nodes/risk hotspots; `decision-resolved` additionally writes `nodeId`, `field`, and the chosen `optionId`/`freeText`; when the decision node carries a Mimir recommendation, `recommendedOptionId` and `recommendationTier` are written as well, so that Mimir's `mimir_recommendation_stats` can compute adoption/divergence rates (other traces are unaffected). `decision-resolved` is mapped by Mimir's `deriveTarget` to the `CANVAS_DECISION_RESOLVED` retrieval target. A debug session's `debug-reported` / `debug-confirmed` write `caseId`, `field: debug.confirmed`, and `candidateCardIds`; `debug-confirmed` is recorded only when a session first enters `confirmed`, for Mimir to map to `CANVAS_DEBUG_CONFIRMED`. Executor failures map actionable countermeasures based on error codes (such as `MISSING_MPN`, `OUT_OF_ENCLOSURE`, `KICAD_MISSING`, `DRC_ERROR`, `STRESS_LIMIT_EXCEEDED`, `THERMAL_LIMIT_EXCEEDED`, `PIO_MISSING`, `FIRMWARE_BUILD_FAILED`, `BUILD_TIMEOUT`).
 
-## 事件契约
+## Event contract
 
 ```ts
 // Heimdall
@@ -64,27 +70,27 @@ interface ExecutorResultEvent {
 }
 ```
 
-事件载荷是纯 JSON，Kvasir 不 import 其他仓库源码。
+Event payloads are pure JSON; Kvasir does not import source code from other repositories.
 
-## 配置
+## Configuration
 
-| 字段 | 默认值 | 说明 |
+| Field | Default | Description |
 |---|---|---|
-| `tracePath` | `$DSH_HOME/kvasir-traces.jsonl`（无则 `.hermod/kvasir-traces.jsonl`） | JSONL 留痕文件 |
-| `maxRecords` | `500` | 内存 ring 上限 |
-| `recordPassingResults` | `false` | 是否也记录成功的执行器结果 |
+| `tracePath` | `$DSH_HOME/kvasir-traces.jsonl` (falls back to `.hermod/kvasir-traces.jsonl` if absent) | JSONL trace file |
+| `maxRecords` | `500` | In-memory ring limit |
+| `recordPassingResults` | `false` | Whether passing executor results are also recorded |
 
-## 工具
+## Tools
 
-`kvasir_recent_traces({ limit? })` 返回最近的 B 级记录（默认 20 条），包含 `tracePath` 与结构化 `records`。
+`kvasir_recent_traces({ limit? })` returns the most recent B-tier records (20 by default), including `tracePath` and structured `records`.
 
-## 纪律
+## Discipline
 
-- 不修改 Heimdall 画布状态，只观察与记录。
-- B 级知识不得被 Mimir 直接当作推荐依据；必须经过 Mimir 的 B → P → A 晋升门禁（`mimir_promotion_candidates` / `mimir_promote_candidates` / `mimir_review_promotion`），且 P 级同样不可推荐。
-- 写文件失败只告警，不阻断工具流水线。
+- Does not modify the Heimdall canvas state; observes and records only.
+- B-tier knowledge must not be used directly by Mimir as a recommendation basis; it must pass Mimir's B → P → A promotion gate (`mimir_promotion_candidates` / `mimir_promote_candidates` / `mimir_review_promotion`), and P-tier is likewise not recommendable.
+- File write failures only warn and do not block the tool pipeline.
 
-## 开发
+## Development
 
 ```sh
 cd dsh-hermod-kvasir
@@ -94,10 +100,10 @@ pnpm test
 pnpm build
 ```
 
-测试覆盖：画布事件压缩、执行器失败压缩、未知错误码回退、事件监听、JSONL 落盘、最近记录上限。
+Test coverage: canvas event compression, executor failure compression, unknown error code fallback, event listening, JSONL persistence, recent-record limit.
 
-## 后续
+## Next steps
 
-- Mimir 已接入只读检索（`mimir_search_traces`，支持 stage / field / code / executor / tool 结构化过滤）与 B → P → A 晋升门禁；Kvasir 只负责产出高质量 B 级三元组，分类、晋升与审核不在本仓库；
-- Kvasir 自身后续可增加按 canvasId 的本地检索接口；
-- 接入 DSH session 事件做跨会话持久化。
+- Mimir already provides read-only retrieval (`mimir_search_traces`, with structured filters for stage / field / code / executor / tool) and the B → P → A promotion gate; Kvasir is only responsible for producing high-quality B-tier triples—classification, promotion, and review do not live in this repository;
+- Kvasir itself may later add a local retrieval interface by canvasId;
+- Integrate DSH session events for cross-session persistence.

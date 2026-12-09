@@ -13,8 +13,10 @@
     }
   },
   "files": [
-    "lib",
-    "README.md"
+    "README.md",
+    "README.zh.md",
+    "README.fr.md",
+    "lib"
   ],
   "engines": {
     "dsh": ">=0.2.2-rc.5 <0.3.0",
@@ -44,5 +46,17 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Hermod-Engine/dsh-hermod-kvasir.git"
+  },
+  "keywords": [
+    "hermod",
+    "dsh",
+    "deepseek-harness",
+    "observability",
+    "trace",
+    "reflux"
+  ],
+  "homepage": "https://github.com/Hermod-Engine/dsh-hermod-kvasir#readme",
+  "bugs": {
+    "url": "https://github.com/Hermod-Engine/dsh-hermod-kvasir/issues"
   }
 }
