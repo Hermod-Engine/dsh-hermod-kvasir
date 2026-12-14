@@ -1,100 +1,56 @@
 <p align="center"><img src="https://raw.githubusercontent.com/Hermod-Engine/.github/main/docs/portal/assets/hermod.jpeg" alt="Hermod logo" width="96" height="96"></p>
 
-# dsh-hermod-kvasir
+# dsh-hermod-kvasir —— Hermod 本地留痕
 
-[English](README.md) · [中文](README.zh.md) · [Français](README.fr.md) · [Docs portal](https://hermod-engine.github.io/.github/)
+[English](README.md) · [中文](README.zh.md) · [Français](README.fr.md) · [文档门户](https://hermod-engine.github.io/.github/)
 
-> 预发布：Hermod 0.1.0 已发布到 npm（`dsh-hermod@0.1.0` 及七个插件包）；内测仍可通过本地 tarball 安装。
+> 预发布：`dsh-hermod@0.1.0` 已作为 Hermod Bundle 的一部分发布到 npm。
 
-Hermod 调试回流与知识蒸馏插件。监听画布事件与执行器失败事件，压缩为 B 级“症状 → 根因 → 对策”三元组并持久化，供 Mimir 的 B → P → A 晋升门禁消费。
+Kvasir 监听画布与执行器中发生的一切，并写入紧凑的本地留痕。这些留痕让设计决策可审计，也为 Mimir 提供经人工审核晋升的原始素材——它们从不直接参与推荐。
 
-## 架构
+## 它能为你做什么
 
-[![Kvasir 回流与 B 级留痕流程](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)
+- **记录决策与结果。** 决策解答保留节点、字段、所选选项与证据（`resolved:<field>=<choice>`），在展示过推荐时还会记录推荐选项与分档——作为采纳指标的原始数据。
+- **记录检查点、调试与升级。** 画布推进、风险热点、提案修订、模块变更、调试上报/确认与应用升级决策，会被压缩为确定性的「症状 → 根因 → 对策」式记录，并引用相关卡片与字段。
+- **记录执行器结果。** 记录 Thor、Magni 与 Brokkr 的结果（`hermod/executor-result`），默认只记录失败项（可通过配置包含通过项），含工具、执行器、错误码与证据摘要。
+- **全部保持在 B 级。** 记录以 JSONL 保存在本地并标记为 B 级；Mimir 只读暴露这些记录，必须经过确定性 B → P 门禁与人工审核才能成为 A 级。
+- **绝不阻塞设计流程。** 写入留痕失败时只告警，工具或画布操作继续执行。
 
-*画布与执行器事件压缩为 B 级留痕；晋升与推荐仍由 Mimir 负责。*
+## 架构一览
 
-## 当前状态（Milestone 9-P7 / 澄清留痕回归）
+[![Kvasir 回流流程](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)](https://raw.githubusercontent.com/Hermod-Engine/dsh-hermod-kvasir/main/docs/diagrams/reflux-flow.zh.svg)
 
-- 监听 `hermod/canvas-event`（Heimdall，全部动作）
-- 监听 `hermod/executor-result`（Thor / Magni）
-- 只记录执行器**失败**；画布事件全部记录
-- B 级记录写入 JSONL，并在内存中保留有界 ring
-- 工具 `kvasir_recent_traces` 读取最近留痕
-- 画布纠正与澄清留痕：`decision-resolved` 记录保留 `nodeId` / `field` / 已选 `optionId` 或自由文本，写入 `resolved:<field>=<choice>` 证据；`advance` 在无未决决策但存在风险热点时，用最高严重级别的热点生成根因；`revised` / `module-assigned` / `module-removed` / `hotspot-marked` 各有确定性对策
+*画布事件与执行器结果被压缩为本地 B 级留痕，供 Mimir 只读检索与晋升。*
 
-## 记录结构
+## 记录内容
 
-```json
-{
-  "id": "kv_...",
-  "at": "2026-12-03T00:00:00.000Z",
-  "tier": "B",
-  "source": "canvas | executor",
-  "symptom": "thor/thor_export_step failed: KICAD_MISSING.",
-  "rootCause": "kicad-cli not found.",
-  "countermeasure": "Install KiCad (kicad-cli) or use a non-KiCad fallback, then retry.",
-  "evidence": ["KICAD_MISSING: kicad-cli not found.", "kicad_cli: missing"],
-  "refs": { "executor": "thor", "tool": "thor_export_step", "library_version": "..." }
-}
-```
+| 事件 | 留痕内容 |
+| --- | --- |
+| 决策解答（`decision-resolved`） | `nodeId`、`field`、`optionId`、resolved 证据，如有推荐则含推荐选项/分档 |
+| 画布推进/检查点 | 门禁结果、最高严重级热点作为根因、确定性对策 |
+| 标记风险热点 | 严重级、字段、原因 |
+| 提案修订/模块分配或移除 | 变更摘要与受影响模块 |
+| 调试上报/确认 | `caseId`、候选卡，确认时含 `field: debug.confirmed` |
+| 执行器结果 | 执行器、工具、passed、错误与证据摘要 |
+| 升级应用/暂缓 | 提案、卡片、类型与结果 |
 
-画布事件会带上 `canvasId`、`action`、`stage`、`state`，并从决策节点/风险热点提取证据；`decision-resolved` 额外写入 `nodeId`、`field` 与已选 `optionId`/`freeText`；当决策节点带 Mimir 推荐时，同时写入 `recommendedOptionId` 与 `recommendationTier`，供 Mimir 的 `mimir_recommendation_stats` 计算采纳/偏离率（其余留痕不受影响）。`decision-resolved` 由 Mimir 的 `deriveTarget` 映射为 `CANVAS_DECISION_RESOLVED` 检索目标。调试会话的 `debug-reported` / `debug-confirmed` 会写入 `caseId`、`field: debug.confirmed` 与 `candidateCardIds`；只有会话首次进入 `confirmed` 时才记录 `debug-confirmed`，供 Mimir 映射为 `CANVAS_DEBUG_CONFIRMED`。执行器失败会根据错误码映射可执行的对策（如 `MISSING_MPN`、`OUT_OF_ENCLOSURE`、`KICAD_MISSING`、`DRC_ERROR`、`STRESS_LIMIT_EXCEEDED`、`THERMAL_LIMIT_EXCEEDED`、`PIO_MISSING`、`FIRMWARE_BUILD_FAILED`、`BUILD_TIMEOUT`）。
+## 工具
 
-## 事件契约
-
-```ts
-// Heimdall
-interface HermodCanvasEvent {
-  at: string
-  action:
-    | 'advance'
-    | 'decision-resolved'
-    | 'accepted'
-    | 'rejected'
-    | 'opened'
-    | 'revised'
-    | 'module-assigned'
-    | 'module-removed'
-    | 'hotspot-marked'
-    | 'debug-reported'
-    | 'debug-confirmed'
-  summary: string
-  canvas: CanvasSnapshot
-}
-
-// Thor / Magni
-interface ExecutorResultEvent {
-  at: string
-  executor: string
-  tool: string
-  passed: boolean
-  library_version: string
-  errors: { code: string; message: string; refDes?: string }[]
-  evidence: { kind: string; detail: string }[]
-  details: Record<string, JsonValue>
-}
-```
-
-事件载荷是纯 JSON，Kvasir 不 import 其他仓库源码。
+- `kvasir_recent_traces({ limit? })` 返回最近的 B 级记录（默认 20 条），含留痕文件路径与结构化记录。
 
 ## 配置
 
 | 字段 | 默认值 | 说明 |
-|---|---|---|
-| `tracePath` | `$DSH_HOME/kvasir-traces.jsonl`（无则 `.hermod/kvasir-traces.jsonl`） | JSONL 留痕文件 |
-| `maxRecords` | `500` | 内存 ring 上限 |
-| `recordPassingResults` | `false` | 是否也记录成功的执行器结果 |
+| --- | --- | --- |
+| `tracePath` | `$DSH_HOME/kvasir-traces.jsonl`（回退 `.hermod/kvasir-traces.jsonl`） | JSONL 留痕文件 |
+| `maxRecords` | `500` | 内存环形上限 |
+| `recordPassingResults` | `false` | 是否也记录通过的执行器结果 |
 
-## 工具
+## 边界
 
-`kvasir_recent_traces({ limit? })` 返回最近的 B 级记录（默认 20 条），包含 `tracePath` 与结构化 `records`。
-
-## 纪律
-
-- 不修改 Heimdall 画布状态，只观察与记录。
-- B 级知识不得被 Mimir 直接当作推荐依据；必须经过 Mimir 的 B → P → A 晋升门禁（`mimir_promotion_candidates` / `mimir_promote_candidates` / `mimir_review_promotion`），且 P 级同样不可推荐。
-- 写文件失败只告警，不阻断工具流水线。
+- Kvasir 只记录，从不修改画布状态或批准知识。
+- 所有记录都是 B 级，在晋升并获批之前不进入推荐。
+- 留痕文件保存在本机 `$DSH_HOME`；分享诊断包前请检查路径。
 
 ## 开发
 
@@ -106,10 +62,4 @@ pnpm test
 pnpm build
 ```
 
-测试覆盖：画布事件压缩、执行器失败压缩、未知错误码回退、事件监听、JSONL 落盘、最近记录上限。
-
-## 后续
-
-- Mimir 已接入只读检索（`mimir_search_traces`，支持 stage / field / code / executor / tool 结构化过滤）与 B → P → A 晋升门禁；Kvasir 只负责产出高质量 B 级三元组，分类、晋升与审核不在本仓库；
-- Kvasir 自身后续可增加按 canvasId 的本地检索接口；
-- 接入 DSH session 事件做跨会话持久化。
+另见[状态与边界](https://github.com/Hermod-Engine/.github/blob/main/docs/status.zh.md)与[文档门户](https://hermod-engine.github.io/.github/)。
