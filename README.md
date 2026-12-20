@@ -4,7 +4,7 @@
 
 [English](README.md) · [中文](README.zh.md) · [Français](README.fr.md) · [Docs portal](https://hermod-engine.github.io/.github/)
 
-> Pre-release: `dsh-hermod@0.1.0` is published on npm as part of the Hermod bundle.
+> Pre-release: `dsh-hermod@0.2.0` is published on npm as part of the Hermod bundle.
 
 Kvasir listens to what happens on Hermod canvases and in the executors, and writes compact local traces. These traces make design decisions auditable and give Mimir the raw material for human-reviewed promotion — they never feed recommendations directly.
 

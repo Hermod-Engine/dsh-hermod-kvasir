@@ -4,7 +4,7 @@
 
 [English](README.md) · [中文](README.zh.md) · [Français](README.fr.md) · [文档门户](https://hermod-engine.github.io/.github/)
 
-> 预发布：`dsh-hermod@0.1.0` 已作为 Hermod Bundle 的一部分发布到 npm。
+> 预发布：`dsh-hermod@0.2.0` 已作为 Hermod Bundle 的一部分发布到 npm。
 
 Kvasir 监听画布与执行器中发生的一切，并写入紧凑的本地留痕。这些留痕让设计决策可审计，也为 Mimir 提供经人工审核晋升的原始素材——它们从不直接参与推荐。
 

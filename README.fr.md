@@ -4,7 +4,7 @@
 
 [English](README.md) · [中文](README.zh.md) · [Français](README.fr.md) · [Portail documentaire](https://hermod-engine.github.io/.github/)
 
-> Préversion : `dsh-hermod@0.1.0` est publié sur npm au sein du bundle Hermod.
+> Préversion : `dsh-hermod@0.2.0` est publié sur npm au sein du bundle Hermod.
 
 Kvasir écoute ce qui se passe sur les canevas et dans les exécuteurs, et écrit des traces locales compactes. Ces traces rendent les décisions auditables et fournissent à Mimir la matière première d'une promotion revue par un humain — elles n'alimentent jamais directement les recommandations.
 
